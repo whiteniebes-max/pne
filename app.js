@@ -1,5 +1,5 @@
 // =====================================================
-//   🌸 Malla Curricular Rosita — Planner
+//   🌸 Malla Curricular
 // =====================================================
 
 const STATUS_ICON = { completed: "✓", inprogress: "▶", available: "○", locked: "🔒" };
