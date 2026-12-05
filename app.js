@@ -5,7 +5,7 @@
 const STATUS_ICON = { completed: "✓", inprogress: "▶", available: "○", locked: "🔒" };
 const STATUS_LABEL = { completed: "Cursada", inprogress: "Cursando", available: "Disponible", locked: "Bloqueada" };
 const CAREERS = { bioingenieria: "Bioingeniería", cienciadatos: "Ciencia de Datos" };
-const RING_COLORS = { bioingenieria: "#e8588f", cienciadatos: "#a92e60" };
+const RING_COLORS = { bioingenieria: "#d9809f", cienciadatos: "#9a4d6b" };
 
 const PLAN_KEY = "userPlanV2";
 const LEGACY_PLAN_KEY = "userPlan";
@@ -29,13 +29,43 @@ function writeJSON(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* sin almacenamiento */ }
 }
 
-function saveProgress() {
+function writeProgress() {
   writeJSON("completedCourses", [...completed]);
   writeJSON("inProgressCourses", [...inProgress]);
 }
 
-function savePlan() {
+function writePlan() {
   writeJSON(PLAN_KEY, userPlan);
+}
+
+function touchSync() {
+  if (typeof Sync !== "undefined") Sync.touch();
+}
+
+function saveProgress() { writeProgress(); touchSync(); }
+function savePlan() { writePlan(); touchSync(); }
+
+// Estado completo, para sincronizar entre dispositivos
+function getState() {
+  return { completed: [...completed], inProgress: [...inProgress], plan: userPlan };
+}
+
+function applyState(s) {
+  const strs = a => (Array.isArray(a) ? a : []).filter(x => typeof x === "string");
+  completed = new Set(strs(s.completed));
+  inProgress = new Set(strs(s.inProgress));
+  const plan = {};
+  const seen = new Set();
+  for (const sem of Object.keys(s.plan || {})) {
+    plan[sem] = [];
+    for (const code of strs(s.plan[sem])) {
+      if (courseIndex.has(code) && !seen.has(code)) { seen.add(code); plan[sem].push(code); }
+    }
+  }
+  userPlan = Object.keys(plan).length ? plan : emptyPlan();
+  writeProgress();
+  writePlan();
+  render();
 }
 
 // =====================================================
@@ -100,6 +130,7 @@ async function load() {
   initPlan();
   bindUI();
   render();
+  if (typeof Sync !== "undefined") Sync.init({ getState, applyState });
 }
 
 function buildIndex() {
@@ -158,7 +189,7 @@ function initPlan() {
       userPlan[sem] = codes;
     }
   }
-  savePlan();
+  writePlan();
 }
 
 function preloadCompleted() {
@@ -170,7 +201,7 @@ function preloadCompleted() {
     "001505"
   ];
   cursadas.forEach(code => completed.add(code));
-  saveProgress();
+  writeProgress();
 }
 
 function plannedMap() {
@@ -425,7 +456,7 @@ function renderRings() {
     const doneLen = s.total ? (s.done / s.total) * C : 0;
     const doingLen = s.total ? (s.doing / s.total) * C : 0;
     const g = svg("g", { transform: "rotate(-90 75 75)", fill: "none", "stroke-width": 11, "stroke-linecap": "round" });
-    g.appendChild(svg("circle", { cx: 75, cy: 75, r, stroke: "#ffe6ef" }));
+    g.appendChild(svg("circle", { cx: 75, cy: 75, r, stroke: "#fdeaf0" }));
     if (doingLen > 0.5) {
       g.appendChild(svg("circle", { cx: 75, cy: 75, r, stroke: color, "stroke-opacity": 0.35,
         "stroke-dasharray": `${doingLen} ${C - doingLen}`, "stroke-dashoffset": -doneLen }));
@@ -449,7 +480,7 @@ function renderRings() {
     centerPct = cur ? pctOf(cur.s) : 0;
   }
   const t = svg("text", { x: 75, y: 75, "text-anchor": "middle", "dominant-baseline": "central",
-    class: "ring-center", "font-weight": 700, fill: "#a92e60", "font-family": "Playfair Display, serif" });
+    class: "ring-center", "font-weight": 700, fill: "#9a4d6b", "font-family": "Playfair Display, serif" });
   t.textContent = centerPct + "%";
   root.appendChild(t);
   box.appendChild(root);
