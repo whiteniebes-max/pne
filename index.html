@@ -3,45 +3,109 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f783ac" />
   <title>Malla Curricular Rosita — Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 
 <body>
-  <h1>🌸 Malla Curricular Rosita — Planner 🌸</h1>
+  <!-- Flor decorativa reutilizable -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="flower" viewBox="-50 -50 100 100">
+        <g fill="currentColor">
+          <ellipse cx="0" cy="-23" rx="14" ry="24" />
+          <ellipse cx="0" cy="-23" rx="14" ry="24" transform="rotate(72)" />
+          <ellipse cx="0" cy="-23" rx="14" ry="24" transform="rotate(144)" />
+          <ellipse cx="0" cy="-23" rx="14" ry="24" transform="rotate(216)" />
+          <ellipse cx="0" cy="-23" rx="14" ry="24" transform="rotate(288)" />
+        </g>
+        <circle r="8" fill="var(--flower-core, #ffd0e1)" />
+        <g fill="var(--flower-dots, #f0709f)">
+          <circle cx="0" cy="-3" r="1.6" /><circle cx="3" cy="2" r="1.6" /><circle cx="-3" cy="2" r="1.6" />
+        </g>
+      </symbol>
+    </defs>
+  </svg>
 
-  <div id="controls">
-    <select id="viewMode">
-      <option value="bioingenieria">Bioingeniería</option>
-      <option value="cienciadatos">Ciencia de Datos</option>
-      <option value="miplan">Mi plan ✨</option>
-    </select>
-  </div>
-
-  <div id="layout">
-
-    <!-- ✅ CATÁLOGO SOLO PARA MI PLAN -->
-    <div id="catalog">
-      <div id="catalog-filters" style="display:none">
-        <h2>Catálogo</h2>
-        <select id="catalogFilter">
-          <option value="all">Todas</option>
-          <option value="available">Disponibles</option>
-          <option value="completed">Cursadas</option>
-          <option value="locked">Bloqueadas</option>
-        </select>
+  <div id="shell">
+    <!-- ===== Panel lateral ===== -->
+    <aside id="sidebar">
+      <div class="brand">
+        <svg class="brand-flower" viewBox="0 0 100 100" aria-hidden="true"><use href="#flower" width="100" height="100" /></svg>
+        <div class="brand-text">
+          <b>ROSITA</b>
+          <span>Malla curricular</span>
+        </div>
       </div>
 
-      <!-- ✅ Aquí se cargan cursos -->
-      <div id="catalog-courses"></div>
-    </div>
+      <nav id="tabs" class="nav" aria-label="Vista">
+        <button type="button" data-mode="bioingenieria"><span class="ni">🧬</span><span>Bioingeniería</span></button>
+        <button type="button" data-mode="cienciadatos"><span class="ni">📊</span><span>Ciencia de Datos</span></button>
+        <button type="button" data-mode="miplan"><span class="ni">✨</span><span>Mi plan</span></button>
+      </nav>
 
-    <!-- ✅ Semestres -->
-    <div id="app"></div>
+      <div class="side-widgets">
+        <section class="widget" id="ring-widget"></section>
+        <section class="widget" id="now-widget"></section>
+      </div>
+    </aside>
+
+    <!-- ===== Contenido ===== -->
+    <div id="content">
+      <section id="hero">
+        <div id="hero-text"></div>
+        <svg class="hero-art" viewBox="0 0 340 220" aria-hidden="true">
+          <path d="M8 205 C 90 170, 150 150, 210 96 S 300 30, 336 18" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3.5" stroke-linecap="round" />
+          <g fill="#fff" fill-opacity=".55">
+            <ellipse cx="82" cy="170" rx="22" ry="9" transform="rotate(-28 82 170)" />
+            <ellipse cx="128" cy="150" rx="20" ry="8" transform="rotate(-48 128 150)" />
+            <ellipse cx="250" cy="52" rx="20" ry="8" transform="rotate(-20 250 52)" />
+          </g>
+          <use href="#flower" x="176" y="60" width="104" height="104" style="color:#fff;--flower-core:#ffb3d0;--flower-dots:#e8588f" />
+          <use href="#flower" x="236" y="-6" width="78" height="78" style="color:#ffe6ef;--flower-core:#ff8fb8;--flower-dots:#fff" />
+          <use href="#flower" x="86" y="112" width="64" height="64" style="color:#ffd0e1;--flower-core:#fff;--flower-dots:#e8588f" />
+          <use href="#flower" x="288" y="96" width="46" height="46" style="color:#fff;--flower-core:#ffb3d0;--flower-dots:#e8588f" />
+        </svg>
+      </section>
+
+      <div id="legend" class="legend">
+        <span class="lg completed"><i>✓</i> Cursada</span>
+        <span class="lg inprogress"><i>▶</i> Cursando</span>
+        <span class="lg available"><i>○</i> Disponible</span>
+        <span class="lg locked"><i>🔒</i> Bloqueada</span>
+        <span class="lg-hint">Toca una materia para cambiar su estado</span>
+      </div>
+
+      <main id="layout">
+        <!-- Catálogo: solo en "Mi plan" -->
+        <aside id="catalog">
+          <div id="catalog-filters">
+            <h2>Catálogo <small id="catalogCount"></small></h2>
+            <input id="catalogSearch" type="search" placeholder="Buscar materia o código…" autocomplete="off" />
+            <select id="catalogFilter" aria-label="Filtrar catálogo">
+              <option value="all">Todas</option>
+              <option value="notplanned">Sin planear</option>
+              <option value="available">Disponibles</option>
+              <option value="inprogress">Cursando</option>
+              <option value="completed">Cursadas</option>
+              <option value="locked">Bloqueadas</option>
+            </select>
+          </div>
+          <div id="catalog-courses"></div>
+        </aside>
+
+        <!-- Semestres -->
+        <div id="app"></div>
+      </main>
+    </div>
   </div>
 
-  <script src="curricula.js"></script>
-  <script src="app.js"></script>
+  <div id="status-menu" role="menu" hidden></div>
 
+  <script src="app.js"></script>
 </body>
 </html>
