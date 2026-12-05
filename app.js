@@ -25,6 +25,7 @@ async function load() {
 
     const base = initializeUserPlan();
     for (let s in base) if (!userPlan[s]) userPlan[s] = base[s];
+    refreshUserPlan();
     localStorage.setItem("userPlan", JSON.stringify(userPlan));
   }
 
@@ -144,11 +145,38 @@ function renderCatalog() {
 //              UTIL
 // =====================================================
 
+// Une las materias de ambas carreras en una sola lista, sin repetir códigos.
+// Si una materia compartida tiene prerrequisitos distintos en cada carrera,
+// se guardan todas las versiones en prereqAlts y basta con cumplir una.
 function getAllCourses() {
-  let list = [];
-  for (let sem in data.bioingenieria) list.push(...data.bioingenieria[sem]);
-  for (let sem in data.cienciadatos) list.push(...data.cienciadatos[sem]);
-  return list;
+  const byCode = new Map();
+  const careers = [data.bioingenieria, data.cienciadatos].filter(Boolean);
+
+  for (const career of careers) {
+    for (const sem in career) {
+      for (const c of career[sem]) {
+        const pre = c.prereq || [];
+        const prev = byCode.get(c.code);
+        if (!prev) {
+          byCode.set(c.code, { ...c, prereqAlts: [pre] });
+        } else {
+          const key = JSON.stringify([...pre].sort());
+          const exists = prev.prereqAlts.some(a => JSON.stringify([...a].sort()) === key);
+          if (!exists) prev.prereqAlts.push(pre);
+        }
+      }
+    }
+  }
+  return [...byCode.values()];
+}
+
+// Actualiza las materias guardadas en "Mi plan" con los datos vigentes
+// (nombres, prerrequisitos) y descarta las que ya no existen en ningún pensum.
+function refreshUserPlan() {
+  const all = new Map(getAllCourses().map(c => [c.code, c]));
+  for (const sem in userPlan) {
+    userPlan[sem] = (userPlan[sem] || []).map(c => all.get(c.code)).filter(Boolean);
+  }
 }
 
 // =====================================================
@@ -266,6 +294,7 @@ function moveCourse(code, fromSem, toSem) {
   if (!userPlan[toSem]) return;
   const c = findCourse(code);
   if (!c) return;
+  if (userPlan[toSem].some(x => x.code === code)) return; // ya está en ese semestre
 
   if (fromSem && userPlan[fromSem]) {
     userPlan[fromSem] = userPlan[fromSem].filter(x => x.code !== code);
@@ -280,8 +309,8 @@ function moveCourse(code, fromSem, toSem) {
 // =====================================================
 
 function canTake(course) {
-  if (!course.prereq || course.prereq.length === 0) return true;
-  return course.prereq.every(p => completed.has(p));
+  const alts = course.prereqAlts || [course.prereq || []];
+  return alts.some(list => list.every(p => completed.has(p)));
 }
 
 function toggleCompleted(code) {
@@ -292,15 +321,7 @@ function toggleCompleted(code) {
 }
 
 function findCourse(code) {
-  for (let sem in data.bioingenieria) {
-    const c = data.bioingenieria[sem].find(x => x.code === code);
-    if (c) return c;
-  }
-  for (let sem in data.cienciadatos) {
-    const c = data.cienciadatos[sem].find(x => x.code === code);
-    if (c) return c;
-  }
-  return null;
+  return getAllCourses().find(c => c.code === code) || null;
 }
 
 // =====================================================
