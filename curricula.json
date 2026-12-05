@@ -92,8 +92,8 @@
 
     "Semestre III": [
       { "code": "015962", "name": "Microeconomía", "credits": 3, "prereq": ["001449", "032683"] },
-      { "code": "030890", "name": "Teoría de Probabilidad", "credits": 3, "prereq": ["001297"] },
-      { "code": "001299", "name": "Cálculo Vectorial", "credits": 3, "prereq": ["001297"] },
+      { "code": "030890", "name": "Teoría de Probabilidad", "credits": 3, "prereq": ["001186"] },
+      { "code": "001299", "name": "Cálculo Vectorial", "credits": 3, "prereq": ["001186"] },
       { "code": "004196", "name": "Estructuras de Datos", "credits": 3, "prereq": ["033518", "033699"] },
       { "code": "033700", "name": "Bases de Datos", "credits": 4, "prereq": ["033518", "033699"] },
       { "code": "001505", "name": "Constitución Política", "credits": 2, "prereq": [] }
