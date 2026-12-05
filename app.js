@@ -5,9 +5,8 @@
 const STATUS_ICON = { completed: "✓", inprogress: "▶", available: "○", locked: "🔒" };
 const STATUS_LABEL = { completed: "Cursada", inprogress: "Cursando", available: "Disponible", locked: "Bloqueada" };
 const CAREERS = { bioingenieria: "Bioingeniería", cienciadatos: "Ciencia de Datos" };
+const RING_COLORS = { bioingenieria: "#e8588f", cienciadatos: "#a92e60" };
 
-// "Mi plan" ahora guarda solo códigos. La versión anterior (objetos) queda
-// intacta en "userPlan" por si hace falta volver atrás.
 const PLAN_KEY = "userPlanV2";
 const LEGACY_PLAN_KEY = "userPlan";
 
@@ -44,7 +43,7 @@ function savePlan() {
 // =====================================================
 
 let data = {};
-let courseIndex = new Map(); // código -> materia (unificada entre carreras)
+let courseIndex = new Map();
 let completed = new Set(readJSON("completedCourses", []));
 let inProgress = new Set(readJSON("inProgressCourses", []));
 let userPlan = {};
@@ -65,6 +64,13 @@ function h(tag, cls, text) {
   return e;
 }
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+function svg(tag, attrs = {}) {
+  const e = document.createElementNS(SVG_NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+
 function semNum(sem) {
   return parseInt((String(sem).match(/\d+/) || ["0"])[0], 10);
 }
@@ -74,7 +80,7 @@ function sortedSems() {
 }
 
 function normalize(s) {
-  return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
 // =====================================================
@@ -96,9 +102,6 @@ async function load() {
   render();
 }
 
-// Une las materias de ambas carreras en una sola lista, sin repetir códigos.
-// Si una materia compartida tiene prerrequisitos distintos en cada carrera,
-// se guardan todas las versiones en prereqAlts y basta con cumplir una.
 function buildIndex() {
   courseIndex = new Map();
   for (const key of Object.keys(CAREERS)) {
@@ -143,7 +146,7 @@ function initPlan() {
     userPlan = {};
     const seen = new Set();
     for (const sem of Object.keys(saved)) {
-      if (/^Semestre 0/.test(sem)) continue; // formato muy antiguo
+      if (/^Semestre 0/.test(sem)) continue;
       const codes = [];
       for (const item of Array.isArray(saved[sem]) ? saved[sem] : []) {
         const code = typeof item === "string" ? item : item && item.code;
@@ -251,7 +254,6 @@ function prereqText(c) {
   return "Requiere: " + alts.map(l => l.map(nameOf).join(" + ")).join("  o  ");
 }
 
-// Prerrequisitos que faltan (de la versión más cercana a cumplirse)
 function missingPrereqs(c) {
   const alts = c.prereqAlts || [c.prereq || []];
   let best = null;
@@ -266,7 +268,6 @@ function missingPrereqs(c) {
 //              CRÉDITOS Y AVANCE
 // =====================================================
 
-// Agrupa las materias que son alternativas entre sí (altGroup): cuentan como una.
 function slotsOf(list) {
   const slots = [];
   const groups = new Map();
@@ -318,6 +319,8 @@ function careerStats(career) {
   return s;
 }
 
+function pctOf(s) { return s.total ? Math.round((s.done / s.total) * 100) : 0; }
+
 // =====================================================
 //              RENDER
 // =====================================================
@@ -331,7 +334,9 @@ function render() {
   });
   $("layout").classList.toggle("plan-mode", mode === "miplan");
 
-  renderSummary();
+  renderHero();
+  renderRings();
+  renderNow();
 
   if (mode === "miplan") {
     renderCatalog();
@@ -348,62 +353,143 @@ function setMode(m) {
   render();
 }
 
-// ---------- Resumen ----------
+// ---------- Banner principal ----------
 
-function renderSummary() {
-  const box = $("summary");
+function renderHero() {
+  const box = $("hero-text");
+  if (!box) return;
   box.innerHTML = "";
-  const keys = mode === "miplan" ? Object.keys(CAREERS) : [mode];
-  keys.forEach(k => { if (data[k]) box.appendChild(progressCard(CAREERS[k], careerStats(data[k]))); });
-  if (mode === "miplan") box.appendChild(planCard());
-}
 
-function progressCard(title, s) {
-  const pct = s.total ? Math.round((s.done / s.total) * 100) : 0;
-  const card = h("div", "sum-card");
+  let eyebrow, title, sub, done, doing, total, chips;
 
-  const head = h("h3");
-  head.appendChild(h("span", "", title));
-  head.appendChild(h("em", "", `${pct}%`));
-  card.appendChild(head);
+  if (mode === "miplan") {
+    const courses = Object.values(userPlan).flat().map(findCourse).filter(Boolean);
+    total = courses.reduce((s, c) => s + (c.credits || 0), 0);
+    done = courses.filter(c => completed.has(c.code)).reduce((s, c) => s + (c.credits || 0), 0);
+    doing = courses.filter(c => inProgress.has(c.code)).reduce((s, c) => s + (c.credits || 0), 0);
+    const nDone = courses.filter(c => completed.has(c.code)).length;
+    const nDoing = courses.filter(c => inProgress.has(c.code)).length;
+    eyebrow = "Mi plan ✨";
+    title = "Tu camino, semestre a semestre";
+    sub = `${courses.length} materias · ${total} créditos en ${Object.keys(userPlan).length} semestres`;
+    chips = [`${nDone} cursadas`, `${nDoing} cursando`, `${courses.length - nDone - nDoing} por cursar`];
+  } else {
+    const s = careerStats(data[mode] || {});
+    total = s.total; done = s.done; doing = s.doing;
+    eyebrow = CAREERS[mode];
+    title = `${pctOf(s)}% de tu malla`;
+    sub = `${s.done} de ${s.total} créditos cursados`;
+    chips = [
+      `${s.nDone} cursadas`,
+      s.nDoing ? `${s.nDoing} cursando (${s.doing} cr)` : "0 cursando",
+      `${s.nTotal - s.nDone - s.nDoing} por cursar`
+    ];
+  }
 
-  const big = h("div", "big", `${s.done} `);
-  big.appendChild(h("small", "", `/ ${s.total} créditos`));
-  card.appendChild(big);
+  box.appendChild(h("div", "hero-eyebrow", eyebrow));
+  box.appendChild(h("div", "hero-title", title));
+  box.appendChild(h("div", "hero-sub", sub));
 
-  const bar = h("div", "bar");
+  const bar = h("div", "hero-bar");
   const d = h("span", "done");
-  d.style.width = (s.total ? (s.done / s.total) * 100 : 0) + "%";
+  d.style.width = (total ? (done / total) * 100 : 0) + "%";
   const g = h("span", "doing");
-  g.style.width = (s.total ? (s.doing / s.total) * 100 : 0) + "%";
+  g.style.width = (total ? (doing / total) * 100 : 0) + "%";
   bar.appendChild(d);
   bar.appendChild(g);
-  card.appendChild(bar);
+  box.appendChild(bar);
 
-  const porCursar = s.nTotal - s.nDone - s.nDoing;
-  const doingTxt = s.nDoing ? `${s.nDoing} cursando (${s.doing} cr)` : "0 cursando";
-  card.appendChild(h("div", "sub", `${s.nDone} cursadas · ${doingTxt} · ${porCursar} por cursar`));
-  return card;
+  const row = h("div", "hero-chips");
+  chips.forEach(t => row.appendChild(h("span", "hchip", t)));
+  box.appendChild(row);
 }
 
-function planCard() {
-  const courses = Object.values(userPlan).flat().map(findCourse).filter(Boolean);
-  const credits = courses.reduce((sum, c) => sum + (c.credits || 0), 0);
-  const nDoing = courses.filter(c => inProgress.has(c.code)).length;
-  const nDone = courses.filter(c => completed.has(c.code)).length;
+// ---------- Anillos (panel lateral) ----------
 
-  const card = h("div", "sum-card");
-  const head = h("h3");
-  head.appendChild(h("span", "", "En tu plan"));
-  head.appendChild(h("em", "", `${Object.keys(userPlan).length} semestres`));
-  card.appendChild(head);
+function renderRings() {
+  const box = $("ring-widget");
+  if (!box) return;
+  box.innerHTML = "";
+  box.appendChild(h("h4", "", "Tu avance"));
 
-  const big = h("div", "big", `${courses.length} materias `);
-  big.appendChild(h("small", "", `· ${credits} créditos`));
-  card.appendChild(big);
+  const keys = Object.keys(CAREERS).filter(k => data[k]);
+  const stats = keys.map(k => ({ key: k, s: careerStats(data[k]) }));
 
-  card.appendChild(h("div", "sub", `${nDone} cursadas · ${nDoing} cursando · ${courses.length - nDone - nDoing} por cursar`));
-  return card;
+  const root = svg("svg", { class: "rings", viewBox: "0 0 150 150", role: "img",
+    "aria-label": "Avance por carrera" });
+
+  stats.forEach(({ key, s }, i) => {
+    const r = 62 - i * 18;
+    const C = 2 * Math.PI * r;
+    const color = RING_COLORS[key];
+    const doneLen = s.total ? (s.done / s.total) * C : 0;
+    const doingLen = s.total ? (s.doing / s.total) * C : 0;
+    const g = svg("g", { transform: "rotate(-90 75 75)", fill: "none", "stroke-width": 11, "stroke-linecap": "round" });
+    g.appendChild(svg("circle", { cx: 75, cy: 75, r, stroke: "#ffe6ef" }));
+    if (doingLen > 0.5) {
+      g.appendChild(svg("circle", { cx: 75, cy: 75, r, stroke: color, "stroke-opacity": 0.35,
+        "stroke-dasharray": `${doingLen} ${C - doingLen}`, "stroke-dashoffset": -doneLen }));
+    }
+    if (doneLen > 0.5) {
+      g.appendChild(svg("circle", { cx: 75, cy: 75, r, stroke: color,
+        "stroke-dasharray": `${doneLen} ${C - doneLen}` }));
+    }
+    root.appendChild(g);
+  });
+
+  // Centro: la carrera actual, o el total único en "Mi plan"
+  let centerPct;
+  if (mode === "miplan") {
+    const all = getAllCourses();
+    const total = all.reduce((s, c) => s + (c.credits || 0), 0);
+    const done = all.filter(c => completed.has(c.code)).reduce((s, c) => s + (c.credits || 0), 0);
+    centerPct = total ? Math.round((done / total) * 100) : 0;
+  } else {
+    const cur = stats.find(x => x.key === mode);
+    centerPct = cur ? pctOf(cur.s) : 0;
+  }
+  const t = svg("text", { x: 75, y: 75, "text-anchor": "middle", "dominant-baseline": "central",
+    class: "ring-center", "font-weight": 700, fill: "#a92e60", "font-family": "Playfair Display, serif" });
+  t.textContent = centerPct + "%";
+  root.appendChild(t);
+  box.appendChild(root);
+
+  const ul = h("ul", "ring-legend");
+  stats.forEach(({ key, s }) => {
+    const li = h("li");
+    const dot = h("i");
+    dot.style.background = RING_COLORS[key];
+    li.appendChild(dot);
+    li.appendChild(h("span", "", CAREERS[key]));
+    li.appendChild(h("b", "", `${s.done}/${s.total}`));
+    ul.appendChild(li);
+  });
+  box.appendChild(ul);
+}
+
+// ---------- Cursando ahora (panel lateral) ----------
+
+function renderNow() {
+  const box = $("now-widget");
+  if (!box) return;
+  box.innerHTML = "";
+  box.appendChild(h("h4", "", "Cursando ahora"));
+
+  const list = [...inProgress].map(findCourse).filter(Boolean);
+  if (!list.length) {
+    box.appendChild(h("p", "now-empty", "Aún no marcas materias en curso. Toca una materia y elige «Cursando»."));
+    return;
+  }
+  const ul = h("ul", "now-list");
+  list.forEach(c => {
+    const li = h("li");
+    li.appendChild(h("span", "", c.name));
+    li.appendChild(h("em", "", `${c.credits || 0} cr`));
+    ul.appendChild(li);
+  });
+  box.appendChild(ul);
+  box.appendChild(h("div", "now-total",
+    `${list.reduce((s, c) => s + (c.credits || 0), 0)} créditos en curso`));
 }
 
 // ---------- Catálogo ----------
@@ -577,7 +663,6 @@ function renderCourse(c, { sem = null, editable = false, catalog = false, planne
   }
   if (actions.childNodes.length) (catalog ? main : el).appendChild(actions);
 
-  // Arrastrar y soltar (escritorio)
   if (catalog || (editable && sem)) {
     el.draggable = true;
     el.ondragstart = e => {
@@ -591,7 +676,6 @@ function renderCourse(c, { sem = null, editable = false, catalog = false, planne
     el.ondragend = () => { el.classList.remove("dragging"); dragData = null; };
   }
 
-  // Cambiar estado
   el.onclick = e => {
     if (e.target.closest("button, select")) return;
     e.stopPropagation();
